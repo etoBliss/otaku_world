@@ -1,0 +1,139 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function validMoods(values) {
+      return values is list && values.size() == 5
+        && values[0] is number && values[0] >= 0 && values[0] <= 100
+        && values[1] is number && values[1] >= 0 && values[1] <= 100
+        && values[2] is number && values[2] >= 0 && values[2] <= 100
+        && values[3] is number && values[3] >= 0 && values[3] <= 100
+        && values[4] is number && values[4] >= 0 && values[4] <= 100;
+    }
+
+    function validUserProfile(userId) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'provider', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'provider', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.email is string && data.email.size() <= 320
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.photoURL is string && data.photoURL.size() <= 2048
+        && data.provider in ['password', 'google.com']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function validAppState() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['items', 'moods', 'private', 'friends', 'updatedAt'])
+        && data.keys().hasOnly(['items', 'moods', 'private', 'friends', 'updatedAt'])
+        && data.items is list && data.items.size() <= 300
+        && validMoods(data.moods)
+        && data.friends is list && data.friends.size() <= 500
+        && data.private is bool
+        && data.updatedAt == request.time;
+    }
+
+    function validPublicProfile(userId) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'visibility', 'moods', 'currentTitles', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'visibility', 'moods', 'currentTitles', 'updatedAt'])
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.photoURL is string && data.photoURL.size() <= 2048
+        && data.visibility in ['public', 'private']
+        && validMoods(data.moods)
+        && data.currentTitles is list && data.currentTitles.size() <= 10
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && validUserProfile(userId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId) && validUserProfile(userId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'provider', 'updatedAt']);
+      allow delete: if false;
+
+      match /appData/{documentId} {
+        allow get: if isOwner(userId) && documentId == 'state';
+        allow list: if false;
+        allow create, update: if isOwner(userId) && documentId == 'state' && validAppState();
+        allow delete: if false;
+      }
+    }
+
+    match /titles/{titleId} {
+      allow get, list: if signedIn();
+      // Maintain the recommendation catalog from a trusted Firebase Console/admin process.
+      allow create, update, delete: if false;
+    }
+
+    match /publicProfiles/{userId} {
+      allow get: if isOwner(userId) || (signedIn() && resource.data.visibility == 'public');
+      allow list: if signedIn() && resource.data.visibility == 'public';
+      allow create: if isOwner(userId) && validPublicProfile(userId);
+      allow update: if isOwner(userId) && validPublicProfile(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'visibility', 'moods', 'currentTitles', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /activity/{postId} {
+      allow get, list: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['uid', 'displayName', 'photoURL', 'title', 'type', 'note', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'title', 'type', 'note', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.visibility == 'public'
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 80
+        && request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2048
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.type in ['Anime', 'Manga', 'Book']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 240
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+
+      match /reactions/{userId} {
+        allow get, list: if signedIn()
+          && exists(/databases/$(database)/documents/activity/$(postId));
+        allow create: if isOwner(userId)
+          && exists(/databases/$(database)/documents/activity/$(postId))
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == userId
+          && request.resource.data.createdAt == request.time;
+        allow delete: if isOwner(userId);
+        allow update: if false;
+      }
+
+      match /comments/{commentId} {
+        allow get, list: if signedIn()
+          && exists(/databases/$(database)/documents/activity/$(postId));
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/activity/$(postId))
+          && request.resource.data.keys().hasAll(['uid', 'displayName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 80
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 240
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Anything not explicitly listed above is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

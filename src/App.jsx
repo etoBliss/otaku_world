@@ -1,65 +1,214 @@
-import React,{useEffect,useMemo,useState} from 'react';
-import{House,Library,Compass,SlidersHorizontal,Users,Plus,Search,Play,Heart,MessageCircle,Sparkles,Eye,EyeOff,BookOpen,Tv,Film,FlaskConical,Flame,Orbit,Clock3,CalendarDays,UserRound,Settings,Bell,ChevronRight,ArrowUpRight,Check,Bookmark,Send,X,Star,RotateCcw,Moon,Clapperboard,BookText,Coffee,Drama,Inbox,ChevronDown}from'lucide-react';
-import'./styles.css';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { signOut } from 'firebase/auth';
+import {
+  AlertCircle, ArrowUpRight, BookOpen, Check, ChevronRight, Compass, Eye, EyeOff,
+  Flame, Heart, House, Library, LoaderCircle, MessageCircle, Moon, Orbit, Plus,
+  RotateCcw, Search, Send, Settings, SlidersHorizontal, Sparkles, Star, Tv,
+  UserRound, Users, X,
+} from 'lucide-react';
+import { auth, createActivityPost, createComment, publishPublicProfile, subscribeActivity,
+  subscribeComments, subscribePublicProfiles, subscribeReactions, subscribeTitles,
+  toggleReaction, writeUserAppData } from './firebase.js';
 import SceneIllustration from './SceneIllustration.jsx';
-const ART={wand:Sparkles,ghost:Orbit,book:BookOpen,coffee:Coffee,flask:FlaskConical,ball:Orbit,moon:Moon,drama:Drama,film:Film,clapper:Clapperboard,flower:Sparkles,fire:Flame,planet:Orbit,owl:Eye};
-const seed=[
-{id:1,title:'Frieren: Beyond Journey’s End',type:'Anime',detail:'Episode 18 / 28',progress:18,total:28,icon:'wand',tone:'sage',status:'Watching'},
-{id:2,title:'Jujutsu Kaisen',type:'Anime',detail:'Episode 17 / 23',progress:17,total:23,icon:'ghost',tone:'coral',status:'Watching'},
-{id:3,title:'The Apothecary Diaries',type:'Anime',detail:'Episode 12 / 24',progress:12,total:24,icon:'flask',tone:'mint',status:'Watching'},
-{id:4,title:'Spy x Family',type:'Manga',detail:'Chapter 65',progress:65,total:90,icon:'drama',tone:'yellow',status:'Reading'},
-{id:5,title:'Blue Lock',type:'Manga',detail:'Chapter 209',progress:209,total:300,icon:'ball',tone:'blue',status:'Reading'},
-{id:6,title:'Before the Coffee Gets Cold',type:'Book',detail:'Page 146',progress:146,total:272,icon:'coffee',tone:'lavender',status:'Reading'},
-{id:7,title:'Chainsaw Man',type:'Manga',detail:'Chapter 143',progress:0,total:180,icon:'fire',tone:'pink',status:'Plan to read'},
-{id:8,title:'Your Name',type:'Anime',detail:'Feature film',progress:0,total:1,icon:'moon',tone:'night',status:'Plan to watch'}
-];
-const catalog=[
-{title:'The Ancient Magus’ Bride',type:'Anime',icon:'wand',tone:'sage',tags:'Fantasy · Slow-burn · Wholesome',vibe:[65,85,55,82,25],source:'Crunchyroll'},
-{title:'Witch Hat Atelier',type:'Manga',icon:'flower',tone:'lavender',tags:'Fantasy · Wholesome · Wonder',vibe:[38,68,62,88,18],source:'Kodansha'},
-{title:'Piranesi',type:'Book',icon:'planet',tone:'yellow',tags:'Mystery · Dreamlike · Slow-burn',vibe:[52,85,74,49,10],source:'Bookshop.org'},
-{title:'Mob Psycho 100',type:'Anime',icon:'ghost',tone:'blue',tags:'Action · Wholesome · Comedy',vibe:[42,30,65,78,94],source:'Crunchyroll'},
-{title:'Delicious in Dungeon',type:'Anime',icon:'book',tone:'mint',tags:'Fantasy · Adventure · Cozy',vibe:[30,38,59,83,76],source:'Netflix'},
-{title:'The Midnight Library',type:'Book',icon:'book',tone:'coral',tags:'Reflective · Hopeful · Wonder',vibe:[43,71,76,73,5],source:'Bookshop.org'}
-];
-const people=[{id:0,name:'Mina Sato',handle:'@minamakeslists',icon:'flower',match:97,now:'Dungeon Meshi',tone:'pink'},{id:1,name:'Kai Tanaka',handle:'@kaitheory',icon:'ghost',match:94,now:'Mob Psycho 100',tone:'blue'},{id:2,name:'Zee Okafor',handle:'@zeeafterdark',icon:'planet',match:91,now:'Summertime Rendering',tone:'lavender'},{id:3,name:'Aya Brooks',handle:'@ayabooks',icon:'book',match:88,now:'The Apothecary Diaries',tone:'mint'}];
-const initialFeed=[{id:21,friend:people[1],verb:'finished watching',title:'Mob Psycho 100',text:'This show somehow gets better every single time.',likes:24},{id:22,friend:people[0],verb:'added to their list',title:'Witch Hat Atelier',text:'The artwork and worldbuilding are so good.',likes:18}];
-const pages=[['Dashboard',House],['My Vault',Library],['Calendar',CalendarDays],['Discover',Compass],['Vibe Mixer',SlidersHorizontal],['Community',Users],['Profile',UserRound]];
-const dimensions=['Dark','Slow-burn','Twists','Wholesome','Action'];
-function Icon({name,size=20,...props}){const I=ART[name]||BookOpen;return <I size={size} strokeWidth={1.8} aria-hidden="true" {...props}/>}
-function load(k,d){try{return JSON.parse(localStorage.getItem('ow2-'+k))??d}catch{return d}}
-export default function App(){
-const[items,setItems]=useState(()=>load('items',seed)),[moods,setMoods]=useState(()=>load('moods',[44,62,70,59,48])),[privateMode,setPrivate]=useState(()=>load('private',false)),[friends,setFriends]=useState(()=>load('friends',[1])),[posts,setPosts]=useState(()=>load('posts',initialFeed)),[page,setPage]=useState('Dashboard'),[filter,setFilter]=useState('All'),[query,setQuery]=useState(''),[toast,setToast]=useState(''),[modal,setModal]=useState(false),[preset,setPreset]=useState('Your vibe');
-useEffect(()=>{Object.entries({items,moods,private:privateMode,friends,posts}).forEach(([k,v])=>localStorage.setItem('ow2-'+k,JSON.stringify(v)))},[items,moods,privateMode,friends,posts]);
-function notify(s){setToast(s);window.setTimeout(()=>setToast(''),2200)}
-const matches=useMemo(()=>catalog.map(item=>({...item,score:Math.round(100-item.vibe.reduce((n,v,i)=>n+Math.abs(v-moods[i])/5,0)/5)})).sort((a,b)=>b.score-a.score),[moods]);
-function updateProgress(item){setItems(items.map(x=>x.id===item.id?{...x,progress:Math.min(x.total,x.progress+1)}:x));notify(item.progress+1>=item.total?'Finished! Added to completed.':'Progress updated')}
-function addToVault(item){if(items.some(x=>x.title===item.title))return notify('Already in your vault');const anime=item.type==='Anime';const fresh={id:Date.now(),title:item.title,type:item.type,detail:anime?'Episode 1':'Chapter 1',progress:0,total:anime?12:85,icon:item.icon,tone:item.tone,status:anime?'Plan to watch':'Plan to read'};setItems([fresh,...items]);notify('Saved to your vault')}
-function addItem(e){e.preventDefault();const form=new FormData(e.currentTarget),title=form.get('title').trim(),type=form.get('type');if(!title)return;const anime=type==='Anime';setItems([{id:Date.now(),title,type,detail:anime?'Episode 1':type==='Manga'?'Chapter 1':'Page 1',progress:0,total:anime?12:type==='Manga'?85:240,icon:anime?'clapper':type==='Manga'?'book':'book',tone:'lavender',status:anime?'Watching':'Reading'},...items]);setModal(false);notify('Added to your vault')}
-function follow(id){const has=friends.includes(id);setFriends(has?friends.filter(x=>x!==id):[...friends,id]);notify(has?'Friend removed':'Vibe twin added')}
-function addPost(e){e.preventDefault();const form=new FormData(e.currentTarget),title=form.get('title').trim();if(!title)return;setPosts([{id:Date.now(),friend:{name:'You',handle:'@youruniverse',icon:'user',tone:'lavender'},verb:'added to your list',title,text:form.get('note').trim()||'A new story in my orbit.',likes:0},...posts]);e.currentTarget.reset();notify('Update shared')}
-function like(id){setPosts(posts.map(post=>post.id===id?{...post,liked:!post.liked,likes:post.likes+(post.liked?-1:1)}:post))}
-const visibleItems=items.filter(x=>(filter==='All'||x.type===filter)&&x.title.toLowerCase().includes(query.toLowerCase()));
-return <div className="app"><header className="topbar"><button className="brand" onClick={()=>setPage('Dashboard')}><span className="brand-icon"><Orbit size={22}/></span><span>OTAKU<span className="brand-light">WORLD</span><small>YOUR STORIES, IN ONE PLACE</small></span></button><nav className="topnav">{pages.slice(0,6).map(([name,I])=><button className={page===name?'active':''} onClick={()=>setPage(name)}><I size={17}/><span>{name}</span></button>)}</nav><label className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles..."/></label><button className="top-icon" onClick={()=>notify('You are all caught up')} aria-label="Notifications"><Bell size={18}/></button><button className="profile-chip" onClick={()=>setPage('Profile')}><span className="avatar"><UserRound size={18}/></span><span>My profile</span></button></header>
-<main className="main"><div className="screen-transition" key={page}><div className="pagebar"><div><small>YOUR COLLECTION</small><ChevronRight size={14}/><b>{page}</b></div><button className="add-button" onClick={()=>setModal(true)}><Plus size={16}/> Add title</button></div>
-{page==='Dashboard'&&<><section className="welcome"><div><div className="eyebrow"><Sparkles size={14}/> YOUR WATCH & READ DASHBOARD</div><h1>Welcome back to your <span>story world.</span></h1><p>Pick up where you left off, or find something new to love.</p></div><div className="welcome-art"><SceneIllustration kind="wand"/></div></section><div className="statbar"><div><Tv/><strong>{items.filter(x=>x.type==='Anime').length}</strong><span>Anime tracked</span></div><div><BookOpen/><strong>{items.filter(x=>x.type==='Manga').length}</strong><span>Manga tracked</span></div><div><Star/><strong>{items.filter(x=>x.progress>=x.total).length}</strong><span>Completed</span></div><div><Users/><strong>{friends.length}</strong><span>Vibe twins</span></div></div><div className="section-title"><div><small>IN PROGRESS</small><h2>Your current stories</h2></div><button onClick={()=>setPage('My Vault')}>Open full vault <ArrowUpRight size={15}/></button></div><div className="active-columns"><section className="list-panel"><div className="list-heading"><div><Tv size={18}/><h3>Active anime watchlist</h3></div><span>{items.filter(x=>x.type==='Anime'&&x.progress<x.total).length} titles</span></div>{items.filter(x=>x.type==='Anime'&&x.progress<x.total).slice(0,4).map(x=><ProgressRow item={x} onProgress={()=>updateProgress(x)}/>)}<button className="view-all" onClick={()=>{setFilter('Anime');setPage('My Vault')}}>View all anime <ChevronRight size={15}/></button></section><section className="list-panel"><div className="list-heading"><div><BookOpen size={18}/><h3>Active manga reading list</h3></div><span>{items.filter(x=>x.type==='Manga'&&x.progress<x.total).length} titles</span></div>{items.filter(x=>x.type==='Manga'&&x.progress<x.total).slice(0,4).map(x=><ProgressRow item={x} onProgress={()=>updateProgress(x)}/>)}<button className="view-all" onClick={()=>{setFilter('Manga');setPage('My Vault')}}>View all manga <ChevronRight size={15}/></button></section></div><div className="section-title binge-title"><div><small>WHEN YOU’RE READY FOR WHAT’S NEXT</small><h2>Your binge vault</h2></div><button onClick={()=>setPage('My Vault')}>See all <ArrowUpRight size={15}/></button></div><div className="binge-row">{items.filter(x=>x.progress===0).slice(0,4).map(x=><button className={'binge-card '+x.tone} onClick={()=>updateProgress(x)}><Icon name={x.icon} size={26}/><span>{x.title}</span><small>{x.status}</small><Play size={14}/></button>)}<button className="binge-add" onClick={()=>setModal(true)}><Plus/><span>Add a title</span></button></div></>}
-{page==='My Vault'&&<><section className="page-intro"><div className="intro-icon"><Library size={24}/></div><div><small>YOUR PERSONAL LIBRARY</small><h1>MangaVault & watchlist</h1><p>Keep your anime, manga, and books moving forward.</p></div></section><div className="vault-stats"><span><b>{items.length}</b> total stories</span><span><b>{items.filter(x=>x.progress>0).length}</b> in progress</span><span><b>{items.filter(x=>x.progress>=x.total).length}</b> completed</span></div><div className="filter-row">{['All','Anime','Manga','Book'].map(t=><button className={filter===t?'chosen':''} onClick={()=>setFilter(t)}>{t==='Book'?'Books':t==='All'?'Everything':t}</button>)}<span>{visibleItems.length} titles <ChevronDown size={14}/></span></div><div className="vault-grid">{visibleItems.map(x=><VaultCard item={x} onProgress={()=>updateProgress(x)}/>)}</div></>}
-{(page==='Discover'||page==='Vibe Mixer')&&<><section className="page-intro"><div className="intro-icon"><Compass size={24}/></div><div><small>DISCOVERY ENGINE</small><h1>{page==='Vibe Mixer'?'Set the feeling. Find the story.':'Stories picked for your vibe.'}</h1><p>Recommendations across anime, manga, and books. No genre guesswork required.</p></div></section><section className="mixer-layout"><div className="mixer-controls"><div className="list-heading"><div><SlidersHorizontal size={18}/><h3>Vibe-DNA mood mixer</h3></div><button onClick={()=>{setMoods([44,62,70,59,48]);setPreset('Your vibe')}}><RotateCcw size={14}/> Reset</button></div><p className="helper">Dial in the kind of story you’re in the mood for.</p>{dimensions.map((d,i)=><label className="mood-row"><span>{[Moon,Clock3,Orbit,Heart,Flame].map((MoodIcon,index)=>i===index?<MoodIcon size={15}/>:null)}</span><b>{d}</b><input type="range" min="0" max="100" value={moods[i]} onChange={e=>{setMoods(moods.map((n,j)=>j===i?Number(e.target.value):n));setPreset('Custom mix')}}/><i>{moods[i]}</i></label>)}<div className="preset-row"><small>QUICK MIX</small>{[['Cozy day',[15,55,30,95,10]],['Plot twists',[55,45,98,25,55]],['Full send',[72,15,95,33,95]]].map(([name,values])=><button className={preset===name?'active':''} onClick={()=>{setMoods(values);setPreset(name)}}>{name}</button>)}</div></div><div className="mixer-chart"><div className="chart-title"><small>YOUR VIBE PROFILE</small><span>{preset}</span></div><Radar values={moods}/><div className="chart-caption"><Sparkles size={15}/> Your mood, mapped to your next story.</div></div></section><div className="section-title match-title"><div><small>VIBE-MATCHED CROSS-MEDIA PICKS</small><h2>Your next favorites</h2></div><span><Sparkles size={14}/> Scores update as you mix</span></div><div className="matches-grid">{matches.slice(0,6).map(item=><MatchCard item={item} saved={items.some(x=>x.title===item.title)} onSave={()=>addToVault(item)}/>)}</div></>}
-{page==='Community'&&<><section className="page-intro"><div className="intro-icon"><Users size={24}/></div><div><small>OTAKU CONNECT</small><h1>Find your people.</h1><p>Meet viewers and readers whose lists overlap with yours.</p></div></section><div className="community-layout"><section><div className="section-title compact"><div><small>YOUR TASTE, THEIR TASTE</small><h2>Vibe twins</h2></div><span className="sort-label">SORTED BY MATCH</span></div><div className="people-grid">{people.map(person=><PersonCard person={person} follows={friends.includes(person.id)} toggle={()=>follow(person.id)} message={()=>notify('Message ready to send')}/>)}</div><div className="section-title"><div><small>WHAT YOUR FRIENDS ARE UP TO</small><h2>Community feed</h2></div></div><form className="post-form" onSubmit={addPost}><span className="user-icon"><UserRound size={18}/></span><input name="title" placeholder="What story are you watching or reading?" required/><input name="note" placeholder="Add a short note"/><button type="submit"><Send size={15}/> Share</button></form><div className="feed-list">{posts.map(post=><FeedPost post={post} onLike={()=>like(post.id)} onComment={()=>notify('Comments are ready for your demo')}/>)}</div></section><aside className="friends-panel"><div className="list-heading"><div><Users size={18}/><h3>Friends</h3></div><span>{friends.length} following</span></div><div className="requests"><small>FRIEND REQUESTS</small><div><span className="avatar"><UserRound size={17}/></span><span><b>Rei Nakamura</b><small>Shares 6 of your favorites</small></span><button onClick={()=>notify('Request accepted')}><Check size={15}/></button><button onClick={()=>notify('Request declined')}><X size={15}/></button></div></div><div className="suggestions"><small>SUGGESTED FRIENDS</small>{people.filter(p=>!friends.includes(p.id)).slice(0,3).map(person=><div className="suggestion"><span className={'avatar '+person.tone}><Icon name={person.icon} size={17}/></span><span><b>{person.name}</b><small>{person.match}% taste match</small></span><button onClick={()=>follow(person.id)} aria-label={'Add '+person.name}><Plus size={16}/></button></div>)}</div></aside></div></>}
-{page==='Calendar'&&<><section className="page-intro"><div className="intro-icon"><CalendarDays size={24}/></div><div><small>YOUR RELEASE SCHEDULE</small><h1>Coming up in your watchlist.</h1><p>A simple weekly view of the stories you’re following.</p></div></section><div className="calendar-grid">{['MON','TUE','WED','THU','FRI','SAT','SUN'].map((day,i)=><section><small>{day}</small><b>{17+i}</b>{items.filter((_,j)=>(j+i)%3===0).slice(0,2).map(item=><div className="calendar-event"><Icon name={item.icon} size={14}/><span>{item.title}</span></div>)}</section>)}</div></>}
-{page==='Profile'&&<><section className="page-intro"><div className="intro-icon"><UserRound size={24}/></div><div><small>YOUR PROFILE & PRIVACY</small><h1>Your lists, your call.</h1><p>Choose what other people can see in this local prototype.</p></div></section><div className="profile-layout"><section className="profile-card"><div className="profile-banner"><Orbit size={40}/><Sparkles size={18}/><Moon size={18}/></div><div className="profile-avatar"><UserRound size={28}/></div><h2>youruniverse</h2><p>Anime, manga, and stories worth staying up for.</p><div className="profile-counts"><span><b>{items.length}</b> stories</span><span><b>{friends.length}</b> vibe twins</span><span><b>{items.filter(x=>x.progress>=x.total).length}</b> finished</span></div></section><section className="settings-card"><div className="list-heading"><div><Settings size={18}/><h3>Privacy settings</h3></div></div><div className="setting-row"><span className="setting-icon">{privateMode?<EyeOff size={18}/>:<Eye size={18}/>}</span><span><b>Private profile</b><small>{privateMode?'Only you can see your lists and activity.':'Friends can view the lists you share.'}</small></span><button className={'toggle '+(privateMode?'on':'')} onClick={()=>{setPrivate(!privateMode);notify(privateMode?'Profile set to public':'Profile set to private')}} aria-label="Toggle private profile"/></div><div className="setting-row"><span className="setting-icon"><Library size={18}/></span><span><b>Your vault</b><small>{items.length} titles stored on this device.</small></span><button className="outline-button" onClick={()=>setPage('My Vault')}>Open vault <ArrowUpRight size={14}/></button></div><p className="privacy-note"><Eye size={15}/> Demo data is saved only in this browser. Privacy controls are visual until the app has accounts and a server.</p></section></div></>}
-</div></main><footer className="footer"><span>OTAKU WORLD</span><span>Track your stories · Find your next favorite · Meet your people</span></footer><nav className="mobile-nav">{pages.slice(0,6).map(([name,I])=><button className={page===name?'active':''} onClick={()=>setPage(name)}><I size={19}/><small>{name==='Dashboard'?'Home':name==='My Vault'?'Vault':name==='Vibe Mixer'?'Vibes':name}</small></button>)}</nav>
-{modal&&<div className="modal-backdrop" onClick={()=>setModal(false)}><form className="modal" onSubmit={addItem} onClick={e=>e.stopPropagation()}><button type="button" className="modal-close" onClick={()=>setModal(false)}><X size={18}/></button><small>ADD TO YOUR COLLECTION</small><h2>What are you watching or reading?</h2><label>Title<input name="title" placeholder="Enter a title" required/></label><label>Format<select name="type"><option>Anime</option><option>Manga</option><option>Book</option></select></label><button className="add-button"><Plus size={16}/> Add to vault</button></form></div>}{toast&&<div className="toast"><Check size={16}/>{toast}</div>}</div>
+import './styles.css';
+
+const pages = [['Dashboard', House], ['My Vault', Library], ['Discover', Compass], ['Vibe Mixer', SlidersHorizontal], ['Community', Users], ['Profile', UserRound]];
+const dimensions = ['Dark', 'Slow-burn', 'Twists', 'Wholesome', 'Action'];
+const defaultMoods = [44, 62, 70, 59, 48];
+const tones = ['lavender', 'blue', 'mint', 'coral', 'yellow', 'pink', 'sage'];
+const asArray = value => Array.isArray(value) ? value : [];
+const moodScore = (a = defaultMoods, b = defaultMoods) => Math.round(100 - a.reduce((sum, n, i) => sum + Math.abs(n - (b[i] ?? 50)), 0) / a.length);
+
+function Icon({ name = 'book', size = 20 }) {
+  const glyphs = { wand: Sparkles, ghost: Orbit, book: BookOpen, coffee: BookOpen, flask: Sparkles, ball: Orbit, moon: Moon, drama: Sparkles, film: Tv, clapper: Tv, flower: Sparkles, fire: Flame, planet: Orbit, owl: Eye };
+  const Glyph = glyphs[name] || BookOpen;
+  return <Glyph size={size} strokeWidth={1.8} aria-hidden="true" />;
 }
-function ProgressRow({item,onProgress}){return <div className="progress-row"><div className={'row-cover '+item.tone}><SceneIllustration kind={item.icon}/><Icon name={item.icon} size={25}/></div><div className="row-detail"><b>{item.title}</b><small>{item.detail}</small><div className="progress-track"><i style={{width:Math.round(item.progress/item.total*100)+'%'}}/></div></div><button className="check-button" onClick={onProgress} aria-label={'Log progress for '+item.title}><Check size={16}/></button></div>}
-function VaultCard({item,onProgress}){return <article className="vault-card"><div className={'vault-cover '+item.tone}><SceneIllustration kind={item.icon}/><Icon name={item.icon} size={36}/><span>{item.type}</span></div><div className="vault-card-body"><small>{item.type} · {item.status}</small><h3>{item.title}</h3><p>{item.detail} of {item.total}</p><div className="progress-track"><i style={{width:Math.round(item.progress/item.total*100)+'%'}}/></div><button onClick={onProgress}><Check size={14}/> Log {item.type==='Anime'?'episode':'progress'}</button></div></article>}
-function MatchCard({item,saved,onSave}){return <article className="match-card"><div className={'match-art '+item.tone}><SceneIllustration kind={item.icon}/><div className="match-art-icon"><Icon name={item.icon} size={36}/></div><span className="match-score"><Sparkles size={13}/>{item.score}%<small>MATCH</small></span><small className="art-type">{item.type}</small></div><div className="match-info"><span className="source">{item.source}</span><h3>{item.title}</h3><p>{item.tags}</p><div className="match-actions"><button className={saved?'saved-button':'save-button'} onClick={onSave}>{saved?<><Check size={14}/> In vault</>:<><Plus size={14}/> Save</>}</button><button className="external-button" onClick={()=>window.open('https://www.google.com/search?q='+encodeURIComponent(item.title+' '+item.source),'_blank','noopener,noreferrer')}>Where to find it <ArrowUpRight size={13}/></button></div></div></article>}
-function PersonCard({person,follows,toggle,message}){return <article className="person-card"><div className="person-top"><div className={'person-avatar '+person.tone}><Icon name={person.icon} size={25}/></div><div className="taste-match"><b>{person.match}%</b><small>TASTE MATCH</small></div></div><h3>{person.name}</h3><small className="handle">{person.handle}</small><div className="person-now"><small>IN THEIR CURRENT LIST</small><b>{person.now}</b></div><div className="person-actions"><button className={follows?'following':'follow-button'} onClick={toggle}>{follows?<><Check size={14}/> Following</>:<><Plus size={14}/> Add friend</>}</button><button className="message-button" onClick={message} aria-label={'Message '+person.name}><MessageCircle size={16}/></button></div></article>}
-function FeedPost({post,onLike,onComment}){return <article className="feed-post"><div className="feed-author"><span className={'person-avatar small-avatar '+post.friend.tone}><Icon name={post.friend.icon} size={17}/></span><span><b>{post.friend.name}</b><small>{post.friend.handle} · recently</small></span><button aria-label="Post options"><ChevronDown size={16}/></button></div><p className="feed-copy">{post.verb} <b>{post.title}</b></p><div className="feed-media"><div className={'media-icon '+post.friend.tone}><Icon name={post.friend.icon} size={24}/></div><span><b>{post.title}</b><small>{post.verb}</small></span><div className="rating">{[0,1,2,3,4].map(i=><Star size={13} fill={i<4?'currentColor':'none'}/>)}</div></div><p className="feed-note">{post.text}</p><div className="feed-actions"><button onClick={onLike}><Heart size={16} fill={post.liked?'currentColor':'none'}/>{post.likes} <span>like</span></button><button onClick={onComment}><MessageCircle size={16}/>Comment</button><span>VIBE FEED</span></div></article>}
-function Radar({values}){const cx=120,cy=108,r=77,point=(i,k)=>[cx+Math.cos((-90+i*72)*Math.PI/180)*r*k,cy+Math.sin((-90+i*72)*Math.PI/180)*r*k],polygon=k=>values.map((_,i)=>point(i,k).join(',')).join(' ');return <svg className="radar-chart" viewBox="0 0 240 220" role="img" aria-label="Vibe profile radar chart">{[.25,.5,.75,1].map(k=><polygon points={polygon(k)} fill="none" stroke="#e9e4ef"/>)}{values.map((_,i)=><line x1={cx} y1={cy} x2={point(i,1)[0]} y2={point(i,1)[1]} stroke="#e9e4ef"/>)}<polygon points={values.map((v,i)=>point(i,v/100*.95).join(',')).join(' ')} fill="#df293126" stroke="#d7252e" strokeWidth="2.5"/></svg>}
+function EmptyState({ title, detail, action, onAction }) {
+  return <div className="cloud-empty"><span><Orbit size={23} /></span><h3>{title}</h3><p>{detail}</p>{action && <button className="outline-button" onClick={onAction}>{action}</button>}</div>;
+}
+function formatProgress(item) {
+  const unit = item.type === 'Anime' ? 'Episode' : item.type === 'Manga' ? 'Chapter' : 'Page';
+  return `${unit} ${item.progress || 0} / ${item.total || '—'}`;
+}
 
+export default function App({ user, profileData }) {
+  const [items, setItems] = useState(() => asArray(profileData?.items));
+  const [moods, setMoods] = useState(() => profileData?.moods || defaultMoods);
+  const [privateMode, setPrivate] = useState(() => profileData?.private ?? true);
+  const [friends, setFriends] = useState(() => asArray(profileData?.friends));
+  const [titles, setTitles] = useState([]), [people, setPeople] = useState([]), [posts, setPosts] = useState([]);
+  const [page, setPage] = useState('Dashboard'), [filter, setFilter] = useState('All'), [queryText, setQueryText] = useState('');
+  const [toast, setToast] = useState(''), [error, setError] = useState(''), [modal, setModal] = useState(false), [preset, setPreset] = useState('Your vibe');
+  const lastCloud = useRef(''), timer = useRef();
+  const name = user.displayName || user.email?.split('@')[0] || 'Otaku fan';
+  const handleError = message => { setError(message); window.setTimeout(() => setError(''), 5000); };
+  const notify = message => { setToast(message); window.setTimeout(() => setToast(''), 2400); };
 
+  useEffect(() => {
+    const legacyDemoState = Array.isArray(profileData?.posts);
+    const data = {
+      items: asArray(profileData?.items).filter(item => !(legacyDemoState && Number.isInteger(item.id) && item.id >= 1 && item.id <= 8)),
+      moods: profileData?.moods || defaultMoods,
+      private: legacyDemoState && profileData?.private === false ? true : profileData?.private ?? true,
+      friends: asArray(profileData?.friends).filter(id => typeof id === 'string'),
+    };
+    lastCloud.current = JSON.stringify(data);
+    setItems(data.items); setMoods(data.moods); setPrivate(data.private); setFriends(data.friends);
+  }, [profileData, user.uid]);
 
+  useEffect(() => {
+    const data = { items, moods, private: privateMode, friends };
+    const serialized = JSON.stringify(data);
+    if (!serialized || serialized === lastCloud.current) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => writeUserAppData(user.uid, data)
+      .then(() => { lastCloud.current = serialized; })
+      .catch(() => handleError('Could not save your vault to Firestore. Check your network and deployed rules.')), 450);
+    return () => window.clearTimeout(timer.current);
+  }, [items, moods, privateMode, friends, user.uid]);
 
+  useEffect(() => subscribeTitles(setTitles, () => handleError('The Firestore title catalog could not be loaded.')),
+    [user.uid]);
+  useEffect(() => subscribePublicProfiles(setPeople, () => handleError('Public profiles could not be loaded.')),
+    [user.uid]);
+  useEffect(() => subscribeActivity(setPosts, () => handleError('Community activity could not be loaded.')),
+    [user.uid]);
+  useEffect(() => {
+    publishPublicProfile(user.uid, {
+      uid: user.uid, displayName: name, photoURL: user.photoURL || '', visibility: privateMode ? 'private' : 'public',
+      moods, currentTitles: privateMode ? [] : items.filter(item => item.public).slice(0, 10).map(({ title, type }) => ({ title, type })),
+    }).catch(() => handleError('Your profile visibility could not be synced.'));
+  }, [user.uid, name, user.photoURL, privateMode, moods, items]);
 
+  const matches = useMemo(() => titles.filter(item => item.title && item.type && Array.isArray(item.vibe) && item.vibe.length === 5)
+    .map(item => ({ ...item, score: moodScore(moods, item.vibe) }))
+    .sort((a, b) => b.score - a.score), [titles, moods]);
+  const visibleItems = items.filter(item => (filter === 'All' || item.type === filter) && item.title?.toLowerCase().includes(queryText.toLowerCase()));
+  const activeAnime = items.filter(item => item.type === 'Anime' && item.progress < item.total);
+  const activeManga = items.filter(item => item.type === 'Manga' && item.progress < item.total);
 
+  function updateItem(item, patch) { setItems(current => current.map(row => row.id === item.id ? { ...row, ...patch } : row)); }
+  function updateProgress(item) {
+    const progress = Math.min(Number(item.total) || Infinity, (Number(item.progress) || 0) + 1);
+    updateItem(item, { progress }); notify(progress >= item.total ? 'Completed and saved to your vault.' : 'Progress saved to your vault.');
+  }
+  function addToVault(item) {
+    if (items.some(row => row.title.toLowerCase() === item.title.toLowerCase())) return notify('This title is already in your vault.');
+    const type = item.type;
+    setItems(current => [{ id: crypto.randomUUID(), title: item.title, type, progress: 0, total: Number(item.total) || 0,
+      icon: item.icon || 'book', tone: item.tone || 'lavender', status: type === 'Anime' ? 'Plan to watch' : 'Plan to read', source: item.source || '' }, ...current]);
+    notify('Saved to your vault.');
+  }
+  function addItem(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget), title = String(form.get('title') || '').trim(), type = String(form.get('type'));
+    if (!title) return;
+    const total = Number(form.get('total')) || 0;
+    setItems(current => [{ id: crypto.randomUUID(), title, type, progress: 0, total,
+      icon: 'book', tone: tones[current.length % tones.length], status: type === 'Anime' ? 'Plan to watch' : 'Plan to read' }, ...current]);
+    setModal(false); notify('Title added to your Firestore vault.');
+  }
+  function follow(uid) {
+    const isFollowing = friends.includes(uid);
+    setFriends(current => isFollowing ? current.filter(id => id !== uid) : [...current, uid]);
+  }
+  async function addPost(event) {
+    event.preventDefault();
+    if (privateMode) return handleError('Make your profile public before sharing a community post.');
+    const form = new FormData(event.currentTarget), title = String(form.get('title') || '').trim();
+    if (!title) return;
+    try {
+      await createActivityPost(user.uid, { displayName: name, photoURL: user.photoURL || '', title,
+        type: String(form.get('type')), note: String(form.get('note') || '').trim().slice(0, 240) });
+      event.currentTarget.reset(); notify('Your post is live in the community feed.');
+    } catch { handleError('Post could not be shared. Check your public profile and Firestore rules.'); }
+  }
+
+  return <div className="app">
+    <header className="topbar">
+      <button className="brand" onClick={() => setPage('Dashboard')}><span className="brand-icon"><Orbit size={22} /></span><span>OTAKU<span className="brand-light">WORLD</span><small>YOUR STORIES, IN ONE PLACE</small></span></button>
+      <nav className="topnav">{pages.slice(0, 5).map(([label, Glyph]) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Glyph size={17} /><span>{label}</span></button>)}</nav>
+      <label className="search"><Search size={16} /><input value={queryText} onChange={event => setQueryText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') setPage('My Vault'); }} placeholder="Search your vault…" /></label>
+      <button className="profile-chip" onClick={() => setPage('Profile')}><span className="avatar"><UserRound size={18} /></span><span>{name}</span></button>
+    </header>
+    <main className="main"><div className="screen-transition" key={page}>
+      <div className="pagebar"><div><small>YOUR COLLECTION</small><ChevronRight size={14} /><b>{page}</b></div>{['Dashboard', 'My Vault'].includes(page) && <button className="add-button" onClick={() => setModal(true)}><Plus size={16} /> Add title</button>}</div>
+
+      {page === 'Dashboard' && <>
+        <section className="welcome"><div><div className="eyebrow"><Sparkles size={14} /> YOUR WATCH & READ DASHBOARD</div><h1>Welcome to your <span>story world.</span></h1><p>Your cloud-synced library, all in one place.</p></div><div className="welcome-art"><SceneIllustration kind="wand" /></div></section>
+        <div className="statbar"><div><Tv /><strong>{items.filter(x => x.type === 'Anime').length}</strong><span>Anime tracked</span></div><div><BookOpen /><strong>{items.filter(x => x.type === 'Manga').length}</strong><span>Manga tracked</span></div><div><Star /><strong>{items.filter(x => x.progress >= x.total && x.total > 0).length}</strong><span>Completed</span></div><div><Users /><strong>{friends.length}</strong><span>Following</span></div></div>
+        <div className="section-title"><div><small>IN PROGRESS</small><h2>Your current stories</h2></div><button onClick={() => setPage('My Vault')}>Open full vault <ArrowUpRight size={15} /></button></div>
+        <div className="active-columns">{[['Anime watchlist', Tv, activeAnime], ['Manga reading list', BookOpen, activeManga]].map(([label, Glyph, list]) => <section className="list-panel" key={label}><div className="list-heading"><div><Glyph size={18} /><h3>{label}</h3></div><span>{list.length} titles</span></div>{list.length ? list.slice(0, 4).map(item => <ProgressRow key={item.id} item={item} onProgress={() => updateProgress(item)} />) : <p className="empty-inline">No active titles yet. Add one to your vault to get started.</p>}<button className="view-all" onClick={() => setPage('My Vault')}>View your vault <ChevronRight size={15} /></button></section>)}</div>
+        <div className="section-title binge-title"><div><small>FROM YOUR COLLECTION</small><h2>Up next</h2></div><button onClick={() => setPage('My Vault')}>See all <ArrowUpRight size={15} /></button></div>
+        <div className="binge-row">{items.filter(item => !item.progress).slice(0, 4).map(item => <button key={item.id} className={'binge-card ' + (item.tone || 'lavender')} onClick={() => updateProgress(item)}><Icon name={item.icon} size={26} /><span>{item.title}</span><small>{item.status}</small></button>)}{!items.some(item => !item.progress) && <p className="empty-inline">Your planned titles will appear here.</p>}</div>
+      </>}
+
+      {page === 'My Vault' && <><section className="page-intro"><div className="intro-icon"><Library size={24} /></div><div><small>YOUR PRIVATE FIRESTORE LIBRARY</small><h1>MangaVault & watchlist</h1><p>Your collection belongs to your account. Track anime, manga, and books.</p></div></section>
+        <div className="vault-stats"><span><b>{items.length}</b> total stories</span><span><b>{items.filter(x => x.progress > 0).length}</b> in progress</span><span><b>{items.filter(x => x.total > 0 && x.progress >= x.total).length}</b> completed</span></div>
+        <div className="filter-row">{['All', 'Anime', 'Manga', 'Book'].map(type => <button key={type} className={filter === type ? 'chosen' : ''} onClick={() => setFilter(type)}>{type === 'Book' ? 'Books' : type === 'All' ? 'Everything' : type}</button>)}<span>{visibleItems.length} titles</span></div>
+        {visibleItems.length ? <div className="vault-grid">{visibleItems.map(item => <VaultCard key={item.id} item={item} onProgress={() => updateProgress(item)} onShare={() => updateItem(item, { public: !item.public })} onRemove={() => setItems(current => current.filter(row => row.id !== item.id))} />)}</div> : <EmptyState title={items.length ? 'No titles in this filter' : 'Your vault is ready'} detail={items.length ? 'Choose another format or add a title.' : 'Add the anime, manga, or books you want to track. Your list will sync to Firestore.'} action="Add a title" onAction={() => setModal(true)} />}
+      </>}
+
+      {(page === 'Discover' || page === 'Vibe Mixer') && <><section className="page-intro"><div className="intro-icon"><Compass size={24} /></div><div><small>LIVE FIRESTORE TITLE CATALOG</small><h1>{page === 'Vibe Mixer' ? 'Set the feeling. Find the story.' : 'Stories picked for your vibe.'}</h1><p>Recommendations use the mood scores in the cloud catalog you maintain.</p></div></section>
+        <section className="mixer-layout"><div className="mixer-controls"><div className="list-heading"><div><SlidersHorizontal size={18} /><h3>Vibe-DNA mood mixer</h3></div><button onClick={() => { setMoods(defaultMoods); setPreset('Your vibe'); }}><RotateCcw size={14} /> Reset</button></div><p className="helper">Adjust your mood profile. It syncs to your account and reshapes recommendations.</p>{dimensions.map((dimension, index) => <label className="mood-row" key={dimension}><span>{[Moon, RotateCcw, Orbit, Heart, Flame].map((Glyph, idx) => index === idx ? <Glyph key={dimension} size={15} /> : null)}</span><b>{dimension}</b><input type="range" min="0" max="100" value={moods[index] ?? 50} onChange={event => { setMoods(current => current.map((value, i) => i === index ? Number(event.target.value) : value)); setPreset('Custom mix'); }} /><i>{moods[index] ?? 50}</i></label>)}
+          <div className="preset-row"><small>QUICK MIX</small>{[['Cozy day', [15, 55, 30, 95, 10]], ['Plot twists', [55, 45, 98, 25, 55]], ['Full send', [72, 15, 95, 33, 95]]].map(([label, values]) => <button key={label} className={preset === label ? 'active' : ''} onClick={() => { setMoods(values); setPreset(label); }}>{label}</button>)}</div>
+        </div><div className="mixer-chart"><div className="chart-title"><small>YOUR VIBE PROFILE</small><span>{preset}</span></div><Radar values={moods} /><div className="chart-caption"><Sparkles size={15} /> Your mood, mapped to a story.</div></div></section>
+        <div className="section-title match-title"><div><small>VIBE-MATCHED TITLES</small><h2>Your next favorites</h2></div><span><Sparkles size={14} /> Scores update as you mix</span></div>
+        {matches.length ? <div className="matches-grid">{matches.slice(0, 12).map(item => <MatchCard key={item.id} item={item} saved={items.some(row => row.title.toLowerCase() === item.title.toLowerCase())} onSave={() => addToVault(item)} />)}</div> : <EmptyState title="The title catalog is empty" detail="Add real titles to the Firestore titles collection. Each title needs a five-number vibe array to appear in these recommendations." />}
+      </>}
+
+      {page === 'Community' && <><section className="page-intro"><div className="intro-icon"><Users size={24} /></div><div><small>OTAKU CONNECT · LIVE PROFILES</small><h1>Find your people.</h1><p>Discover signed-in members who chose to make their taste profile public.</p></div></section><div className="community-layout"><section>
+        <div className="section-title compact"><div><small>PUBLIC PROFILES</small><h2>Vibe twins</h2></div><span className="sort-label">SORTED BY TASTE MATCH</span></div>
+        {people.filter(person => person.uid !== user.uid).length ? <div className="people-grid">{people.filter(person => person.uid !== user.uid).map(person => <PersonCard key={person.uid} person={{ ...person, match: moodScore(moods, person.moods), now: asArray(person.currentTitles).map(row => row.title).join(', ') }} follows={friends.includes(person.uid)} toggle={() => follow(person.uid)} />)}</div> : <EmptyState title="No public profiles yet" detail="When other members opt into a public profile, they will appear here. Your profile is private by default." />}
+        <div className="section-title"><div><small>PUBLIC COMMUNITY POSTS</small><h2>Community feed</h2></div></div>
+        <form className="post-form" onSubmit={addPost}><span className="user-icon"><UserRound size={18} /></span><input name="title" placeholder="Title you’re watching or reading" required maxLength="120" /><select name="type" aria-label="Media type"><option>Anime</option><option>Manga</option><option>Book</option></select><input name="note" placeholder="Add a short note" maxLength="240" /><button type="submit"><Send size={15} /> Share</button></form>
+        {privateMode && <p className="privacy-hint"><EyeOff size={14} /> Your profile is private. Make it public in Profile settings to share posts.</p>}
+        {posts.length ? <div className="feed-list">{posts.map(post => <FeedPost key={post.id} post={post} uid={user.uid} name={name} onError={handleError} />)}</div> : <EmptyState title="No community posts yet" detail="Public members’ posts will appear here as they are shared." />}
+      </section><aside className="friends-panel"><div className="list-heading"><div><Users size={18} /><h3>Following</h3></div><span>{friends.length} profiles</span></div><div className="suggestions"><small>YOUR FOLLOWED PROFILES</small>{people.filter(person => friends.includes(person.uid)).map(person => <div className="suggestion" key={person.uid}><span className="avatar"><UserRound size={17} /></span><span><b>{person.displayName}</b><small>{moodScore(moods, person.moods)}% taste match</small></span><button onClick={() => follow(person.uid)} aria-label={'Unfollow ' + person.displayName}><X size={15} /></button></div>)}{!friends.some(id => people.some(person => person.uid === id)) && <p className="empty-inline">Follow a public profile to keep it in your list.</p>}</div></aside></div></>}
+
+      {page === 'Profile' && <><section className="page-intro"><div className="intro-icon"><UserRound size={24} /></div><div><small>YOUR PROFILE & PRIVACY</small><h1>Your lists, your call.</h1><p>Your vault and settings are saved to your private Firebase account.</p></div></section><div className="profile-layout"><section className="profile-card"><div className="profile-banner"><Orbit size={40} /><Sparkles size={18} /><Moon size={18} /></div><div className="profile-avatar"><UserRound size={28} /></div><h2>{name}</h2><p>{user.email}</p><div className="profile-counts"><span><b>{items.length}</b> stories</span><span><b>{friends.length}</b> following</span><span><b>{items.filter(x => x.total > 0 && x.progress >= x.total).length}</b> finished</span></div></section><section className="settings-card"><div className="list-heading"><div><Settings size={18} /><h3>Privacy settings</h3></div></div><div className="setting-row"><span className="setting-icon">{privateMode ? <EyeOff size={18} /> : <Eye size={18} />}</span><span><b>Private profile</b><small>{privateMode ? 'Your profile and shared titles stay hidden from other members.' : 'Your name and vibe are public; only titles you share from the vault are shown.'}</small></span><button className={'toggle ' + (privateMode ? 'on' : '')} onClick={() => setPrivate(value => !value)} aria-label="Toggle private profile" /></div><div className="setting-row"><span className="setting-icon"><Library size={18} /></span><span><b>Your vault</b><small>{items.length} titles saved in your private Firestore account. Share titles individually from the vault.</small></span><button className="outline-button" onClick={() => setPage('My Vault')}>Open vault <ArrowUpRight size={14} /></button></div><div className="setting-row"><span className="setting-icon"><UserRound size={18} /></span><span><b>Signed in as</b><small>{user.email}</small></span><button className="outline-button" onClick={() => signOut(auth)}>Sign out</button></div><p className="privacy-note"><Eye size={15} /> Your vault is not publicly readable. Profile sharing is controlled here.</p></section></div></>}
+    </div></main>
+    <footer className="footer"><span>OTAKU WORLD</span><span>Track your stories · Find your next favorite · Meet your people</span></footer>
+    <nav className="mobile-nav">{pages.slice(0, 5).map(([label, Glyph]) => <button key={label} className={page === label ? 'active' : ''} onClick={() => setPage(label)}><Glyph size={19} /><small>{label === 'Dashboard' ? 'Home' : label === 'My Vault' ? 'Vault' : label === 'Vibe Mixer' ? 'Vibes' : label}</small></button>)}</nav>
+    {modal && <div className="modal-backdrop" onClick={() => setModal(false)}><form className="modal" onSubmit={addItem} onClick={event => event.stopPropagation()}><button type="button" className="modal-close" onClick={() => setModal(false)}><X size={18} /></button><small>ADD TO YOUR COLLECTION</small><h2>What are you watching or reading?</h2><label>Title<input name="title" placeholder="Enter a title" required maxLength="120" /></label><label>Format<select name="type"><option>Anime</option><option>Manga</option><option>Book</option></select></label><label>Total episodes, chapters, or pages (optional)<input name="total" type="number" min="1" /></label><button className="add-button"><Plus size={16} /> Add to vault</button></form></div>}
+    {error && <div className="toast error-toast"><AlertCircle size={16} />{error}</div>}{toast && <div className="toast"><Check size={16} />{toast}</div>}
+  </div>;
+}
+
+function ProgressRow({ item, onProgress }) {
+  const pct = item.total > 0 ? Math.min(100, Math.round(item.progress / item.total * 100)) : 0;
+  return <div className="progress-row"><div className={'row-cover ' + (item.tone || 'lavender')}><SceneIllustration kind={item.icon || 'book'} /><Icon name={item.icon} size={25} /></div><div className="row-detail"><b>{item.title}</b><small>{formatProgress(item)}</small><div className="progress-track"><i style={{ width: pct + '%' }} /></div></div><button className="check-button" onClick={onProgress} aria-label={'Log progress for ' + item.title}><Check size={16} /></button></div>;
+}
+function VaultCard({ item, onProgress, onShare, onRemove }) {
+  const pct = item.total > 0 ? Math.min(100, Math.round(item.progress / item.total * 100)) : 0;
+  return <article className="vault-card"><div className={'vault-cover ' + (item.tone || 'lavender')}><SceneIllustration kind={item.icon || 'book'} /><Icon name={item.icon} size={36} /><span>{item.type}</span></div><div className="vault-card-body"><small>{item.type} · {item.status}</small><h3>{item.title}</h3><p>{formatProgress(item)}</p><div className="progress-track"><i style={{ width: pct + '%' }} /></div><button onClick={onProgress}><Check size={14} /> Log {item.type === 'Anime' ? 'episode' : 'progress'}</button><button className="share-title" onClick={onShare}>{item.public ? <><Eye size={14} /> Shared on profile</> : <><EyeOff size={14} /> Share on profile</>}</button><button className="vault-remove" onClick={onRemove}>Remove</button></div></article>;
+}
+function MatchCard({ item, saved, onSave }) {
+  const externalUrl = item.externalUrl;
+  return <article className="match-card"><div className={'match-art ' + (item.tone || 'lavender')}><SceneIllustration kind={item.icon || 'book'} /><div className="match-art-icon"><Icon name={item.icon} size={36} /></div><span className="match-score"><Sparkles size={13} />{item.score}%<small>MATCH</small></span><small className="art-type">{item.type}</small></div><div className="match-info"><span className="source">{item.source || item.type}</span><h3>{item.title}</h3><p>{item.tags || ''}</p><div className="match-actions"><button className={saved ? 'saved-button' : 'save-button'} onClick={onSave}>{saved ? <><Check size={14} /> In vault</> : <><Plus size={14} /> Save</>}</button>{externalUrl && <a className="external-button" href={externalUrl} target="_blank" rel="noreferrer">Official link <ArrowUpRight size={13} /></a>}</div></div></article>;
+}
+function PersonCard({ person, follows, toggle }) {
+  const sharedTitles = asArray(person.currentTitles).map(row => row.title).filter(Boolean);
+  return <article className="person-card"><div className="person-top"><div className="person-avatar"><UserRound size={25} /></div><div className="taste-match"><b>{person.match}%</b><small>TASTE MATCH</small></div></div><h3>{person.displayName || 'Otaku member'}</h3><small className="handle">PUBLIC PROFILE</small><div className="person-now"><small>PUBLICLY SHARED TITLES</small><b>{sharedTitles.length ? sharedTitles.slice(0, 3).join(' · ') : 'No titles shared yet'}</b></div><div className="person-actions"><button className={follows ? 'following' : 'follow-button'} onClick={toggle}>{follows ? <><Check size={14} /> Following</> : <><Plus size={14} /> Follow</>}</button></div></article>;
+}
+function FeedPost({ post, uid, name, onError }) {
+  const [reaction, setReaction] = useState({ count: 0, liked: false }), [comments, setComments] = useState([]), [showComments, setShowComments] = useState(false);
+  useEffect(() => subscribeReactions(post.id, uid, setReaction, onError), [post.id, uid]);
+  useEffect(() => subscribeComments(post.id, setComments, onError), [post.id]);
+  async function react() { try { await toggleReaction(post.id, uid, reaction.liked); } catch { onError('Could not save your reaction.'); } }
+  async function comment(event) {
+    event.preventDefault(); const input = new FormData(event.currentTarget).get('comment');
+    if (!input) return;
+    try { await createComment(post.id, { uid, displayName: name, text: String(input).trim().slice(0, 240) }); event.currentTarget.reset(); }
+    catch { onError('Could not save your comment.'); }
+  }
+  const date = post.createdAt?.toDate?.().toLocaleDateString() || 'Just now';
+  return <article className="feed-post"><div className="feed-author"><span className="person-avatar small-avatar"><UserRound size={17} /></span><span><b>{post.displayName || 'Otaku member'}</b><small>{date}</small></span></div><p className="feed-copy">shared <b>{post.title}</b></p><div className="feed-media"><div className="media-icon"><BookOpen size={24} /></div><span><b>{post.title}</b><small>{post.type}</small></span></div>{post.note && <p className="feed-note">{post.note}</p>}<div className="feed-actions"><button onClick={react}><Heart size={16} fill={reaction.liked ? 'currentColor' : 'none'} />{reaction.count} <span>like</span></button><button onClick={() => setShowComments(open => !open)}><MessageCircle size={16} />Comment</button><span>VIBE FEED</span></div>{showComments && <div className="comments-panel">{comments.map(comment => <p key={comment.id}><b>{comment.displayName || 'Member'}</b> {comment.text}</p>)}<form onSubmit={comment}><input name="comment" placeholder="Write a comment…" maxLength="240" required /><button aria-label="Send comment"><Send size={15} /></button></form></div>}</article>;
+}
+function Radar({ values = defaultMoods }) {
+  const cx = 120, cy = 108, r = 77, point = (i, scale) => [cx + Math.cos((-90 + i * 72) * Math.PI / 180) * r * scale, cy + Math.sin((-90 + i * 72) * Math.PI / 180) * r * scale];
+  const polygon = scale => values.map((_, i) => point(i, scale).join(',')).join(' ');
+  return <svg className="radar-chart" viewBox="0 0 240 220" role="img" aria-label="Your five-part vibe profile">{[.25, .5, .75, 1].map(scale => <polygon key={scale} points={polygon(scale)} fill="none" stroke="#e9e4ef" />)}{values.map((_, i) => <line key={i} x1={cx} y1={cy} x2={point(i, 1)[0]} y2={point(i, 1)[1]} stroke="#e9e4ef" />)}<polygon points={values.map((value, i) => point(i, value / 100 * .95).join(',')).join(' ')} fill="#df293126" stroke="#d7252e" strokeWidth="2.5" /></svg>;
+}
 
