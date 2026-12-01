@@ -66,7 +66,9 @@ export function subscribeActivity(next, error) {
 
 export async function publishPublicProfile(uid, profile) {
   if (!db) return;
-  await setDoc(doc(db, 'publicProfiles', uid), { ...profile, updatedAt: serverTimestamp() }, { merge: true });
+  // Replace the public document so stale fields from earlier schema versions
+  // cannot make a valid visibility update fail Firestore's exact-key rules.
+  await setDoc(doc(db, 'publicProfiles', uid), { ...profile, updatedAt: serverTimestamp() });
 }
 
 export async function createActivityPost(uid, post) {

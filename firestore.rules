@@ -84,8 +84,9 @@ service cloud.firestore {
       allow get: if isOwner(userId) || (signedIn() && resource.data.visibility == 'public');
       allow list: if signedIn() && resource.data.visibility == 'public';
       allow create: if isOwner(userId) && validPublicProfile(userId);
-      allow update: if isOwner(userId) && validPublicProfile(userId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'visibility', 'moods', 'currentTitles', 'updatedAt']);
+      // Owners can replace an older public-profile schema with the current
+      // allowlisted shape; validPublicProfile still rejects extra new fields.
+      allow update: if isOwner(userId) && validPublicProfile(userId);
       allow delete: if false;
     }
 
