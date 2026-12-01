@@ -35,7 +35,7 @@ The screens subscribe to Firestore, so changes appear as snapshots arrive withou
 | `activity/{postId}/reactions/{uid}` | Signed-in accounts | One reaction per account per post |
 | `activity/{postId}/comments/{commentId}` | Signed-in accounts | Short user comments |
 
-The vault starts empty and private. Its records are saved to `users/{uid}/appData/state`; no demo titles or example friend profiles are inserted. Public profiles are written only from a user’s account and are excluded from discovery while private. Even after making a profile public, members must choose **Share on profile** on individual vault titles before those title names appear to others. A post is visible in the community only after it is explicitly shared; public posts remain in the feed if the profile is later made private.
+The vault starts empty and private. Its records are saved to `users/{uid}/appData/state`; no demo titles or example friend profiles are inserted. Public profiles are written only from a user’s account and are excluded from discovery while private. The Profile page shows whether the public-profile document synced successfully. Publishing replaces that public document with the current allowlisted fields, which also clears obsolete fields from earlier schema versions. Even after making a profile public, members must choose **Share on profile** on individual vault titles before those title names appear to others. A post is visible in the community only after it is explicitly shared; public posts remain in the feed if the profile is later made private.
 
 ## 3. Populate the recommendation catalog
 
