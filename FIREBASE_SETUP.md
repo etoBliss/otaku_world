@@ -45,17 +45,31 @@ The recommendations page reads real documents from the Firestore `titles` collec
 {
   "title": "A real anime, manga, or book title",
   "type": "Anime",
+  "imageUrl": "https://...",
   "icon": "wand",
   "tone": "lavender",
   "tags": "Fantasy · Mystery · Slow-burn",
   "vibe": [55, 72, 78, 35, 24],
   "source": "Official publisher or service name",
-  "externalUrl": "https://official.example/title-page",
+  "externalUrl": "https://anilist.co/anime/...",
   "total": 24
 }
 ```
 
-Use `Anime`, `Manga`, or `Book` for `type`. The `vibe` array must have five numbers from 0 to 100 in this order: **Dark, Slow-burn, Twists, Wholesome, Action**. `icon`, `tone`, `tags`, `source`, `externalUrl`, and `total` are optional display fields. Without a five-number `vibe` array, a title is not scored or shown as a recommendation. Use official destination URLs for `externalUrl`; without one, the app does not show an outbound button.
+Use `Anime`, `Manga`, or `Book` for `type`. The `vibe` array must have five numbers from 0 to 100 in this order: **Dark, Slow-burn, Twists, Wholesome, Action**. `imageUrl` supplies the cover artwork; `icon`, `tone`, `tags`, `source`, `externalUrl`, and `total` are other optional display fields. Without a five-number `vibe` array, a title is not scored or shown as a recommendation. The generated catalog links to AniList or Open Library title records; it does not link to streams or host copyrighted content.
+
+### Curated catalog import
+
+The checked-in `data/title-catalog.json` contains 100 sourced titles (40 anime, 40 manga, 20 books), including cover URLs, title links, tags, and five computed mood scores. Anime and manga metadata and covers come from the [AniList GraphQL API](https://docs.anilist.co/guide/graphql/); book records and cover IDs come from [Open Library Search](https://openlibrary.org/developers/api). The five mood scores are an editorial estimate derived from each record’s genres/tags or subjects, not a score supplied by those catalogs.
+
+To refresh the data from the public catalogs, run `npm run catalog:build`. To upload the records, use a trusted service account with Firestore write access and keep its JSON key outside the repository:
+
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = 'C:\secure\otaku-firestore-seed.json'
+npm run catalog:seed
+```
+
+The import script upserts stable document IDs into `titles`; it does not delete other catalog documents. The app’s Firestore rules intentionally deny client-side catalog writes, so do not loosen those rules just to seed this collection. Do not commit or paste the service-account key.
 
 ## 4. Privacy and deployment notes
 
