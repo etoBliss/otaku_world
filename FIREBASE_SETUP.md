@@ -13,7 +13,7 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=
 VITE_FIREBASE_APP_ID=
 ```
 
-In Firebase Console, enable **Authentication → Sign-in method → Email/Password** and **Google**. Add your local and deployed website domains to **Authorized domains**. Create a **Cloud Firestore** database and publish the rules in `firestore.rules`.
+In Firebase Console, enable **Authentication → Sign-in method → Email/Password** and **Google**. Add your local and deployed website domains to **Authorized domains**. Create a **Cloud Firestore** database and manage its rules in Firebase Console. This repository does not contain or deploy a Firestore rules file.
 
 Restart the local website after editing environment settings:
 
@@ -35,7 +35,7 @@ The screens subscribe to Firestore, so changes appear as snapshots arrive withou
 | `activity/{postId}/reactions/{uid}` | Signed-in accounts | One reaction per account per post |
 | `activity/{postId}/comments/{commentId}` | Signed-in accounts | Short user comments |
 
-The vault starts empty and private. Its records are saved to `users/{uid}/appData/state`; no demo titles or example friend profiles are inserted. Public profiles are written only from a user’s account and are excluded from discovery while private. The Profile page shows whether the public-profile document synced successfully. Publishing replaces that public document with the current allowlisted fields, which also clears obsolete fields from earlier schema versions. Even after making a profile public, members must choose **Share on profile** on individual vault titles before those title names appear to others. A post is visible in the community only after it is explicitly shared; public posts remain in the feed if the profile is later made private.
+The vault starts empty and private. Its records are saved to `users/{uid}/appData/state`; no demo titles or example friend profiles are inserted. Public profiles are written only from a user’s account and are excluded from discovery while private. The Profile page shows whether the public-profile document synced successfully. Publishing replaces that public document with the current allowlisted fields, which also clears obsolete fields from earlier schema versions. For publishing to work, the active Firebase rules must allow an owner to create and update their validated `publicProfiles/{uid}` document, and allow signed-in users to read profiles whose visibility is `public`. Removing a rules file from this repository does not change rules already published in Firebase Console. Even after making a profile public, members must choose **Share on profile** on individual vault titles before those title names appear to others. A post is visible in the community only after it is explicitly shared; public posts remain in the feed if the profile is later made private.
 
 ## 3. Populate the recommendation catalog
 
