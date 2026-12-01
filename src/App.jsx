@@ -71,9 +71,13 @@ export default function App({ user, profileData }) {
 
   useEffect(() => subscribeTitles(setTitles, () => handleError('The Firestore title catalog could not be loaded.')),
     [user.uid]);
-  useEffect(() => subscribePublicProfiles(setPeople, () => handleError('Public profiles could not be loaded.')),
+  useEffect(() => subscribePublicProfiles(setPeople, error => handleError(error?.code === 'permission-denied'
+    ? 'Firebase rules are blocking public profile reads. Allow signed-in members to read profiles marked public in Firebase Console.'
+    : 'Public profiles could not be loaded. Check your connection and Firebase setup.')),
     [user.uid]);
-  useEffect(() => subscribeActivity(setPosts, () => handleError('Community activity could not be loaded.')),
+  useEffect(() => subscribeActivity(setPosts, error => handleError(error?.code === 'permission-denied'
+    ? 'Firebase rules are blocking community activity reads. Allow signed-in members to read the activity feed in Firebase Console.'
+    : 'Community activity could not be loaded. Check your connection and Firebase setup.')),
     [user.uid]);
   useEffect(() => {
     const requestId = ++profileSyncRequest.current;
@@ -87,8 +91,8 @@ export default function App({ user, profileData }) {
       if (profileSyncRequest.current !== requestId) return;
       setProfileSync('error');
       handleError(error?.code === 'permission-denied'
-        ? 'Firestore blocked profile publishing. Publish the current firestore.rules, then try again.'
-        : 'Your profile visibility could not be synced. Check your connection and Firestore rules.');
+        ? 'Firebase rules are blocking profile publishing. Allow each owner to write their own validated profile in Firebase Console.'
+        : 'Your profile visibility could not be synced. Check your connection and Firebase setup.');
     });
   }, [user.uid, name, user.photoURL, privateMode, moods, items]);
 
